@@ -42,7 +42,7 @@ canvas{width:100%;display:block}
 
   <section class="card hide" id="connect">
     <h2>Connect storage</h2>
-    <label>Project URL<input id="sbUrl" placeholder="https://xxxx.supabase.co"></label>
+    <label>Project URL<input id="sbUrl" placeholder="already set"></label>
     <label>Anon key<input id="sbKey"></label>
     <button id="saveConn">Connect</button>
   </section>
@@ -117,7 +117,7 @@ function hav(a,b){ const R=3958.8, r=Math.PI/180; const dLat=(b.lat-a.lat)*r, dL
 $('today').textContent = new Date().toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'});
 
 async function boot(){
-  const url = ls('pv_url'), key = ls('pv_key');
+  const url = ls('pv_url') || 'https://zasyjjoypkpvyqdueums.supabase.co', key = ls('pv_key');
   if(!url || !key){ $('connect').classList.remove('hide'); return; }
   sb = supabase.createClient(url, key);
   const { data:{ session } } = await sb.auth.getSession();
@@ -129,7 +129,7 @@ async function boot(){
   drawAll();
 }
 
-$('saveConn').onclick = () => { ls('pv_url', $('sbUrl').value.trim()); ls('pv_key', $('sbKey').value.trim()); location.reload(); };
+$('saveConn').onclick = () => { if($('sbUrl').value.trim()) ls('pv_url', $('sbUrl').value.trim()); ls('pv_key', $('sbKey').value.trim()); location.reload(); };
 $('sendLink').onclick = async () => {
   const { error } = await sb.auth.signInWithOtp({ email: $('email').value.trim(), options:{ emailRedirectTo: location.origin } });
   $('loginMsg').textContent = error ? error.message : 'Link sent. Open it on this phone.';
