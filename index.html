@@ -140,7 +140,7 @@ async function loadEvents(){
   const since = new Date(Date.now() - 90*864e5).toISOString();
   let all = [], from = 0;
   while(true){
-    const { data, error } = await sb.from('events').select('ts,lat,lng,source,kind,payload').gte('ts', since).order('ts').range(from, from+999);
+    const { data, error } = await sb.from('pv_events').select('ts,lat,lng,source,kind,payload').gte('ts', since).order('ts').range(from, from+999);
     if(error || !data) break;
     all = all.concat(data); if(data.length < 1000) break; from += 1000;
   }
@@ -178,10 +178,10 @@ function predict(){
 
 async function runParvis(){
   const today = dayKey(new Date());
-  let { data } = await sb.from('predictions').select('*').eq('day', today);
+  let { data } = await sb.from('pv_predictions').select('*').eq('day', today);
   if(!data || !data.length){
     const preds = predict().filter(p => p.kind!=='warmup').map(p => ({day:today, kind:p.kind, text:p.text, value:p.value||{}}));
-    if(preds.length){ await sb.from('predictions').insert(preds); ({ data } = await sb.from('predictions').select('*').eq('day', today)); }
+    if(preds.length){ await sb.from('pv_predictions').insert(preds); ({ data } = await sb.from('pv_predictions').select('*').eq('day', today)); }
   }
   const list = (data && data.length) ? data : predict();
   $('preds').innerHTML = list.map(p => `<div class="pred"><span class="dot"></span><div class="txt">${esc(p.text)}</div></div>`).join('');
@@ -191,24 +191,24 @@ async function runParvis(){
 /* ---------- Tarvis: score yesterday ---------- */
 async function runTarvis(){
   const y = dayKey(new Date(Date.now()-864e5));
-  const { data } = await sb.from('predictions').select('*').eq('day', y);
+  const { data } = await sb.from('pv_predictions').select('*').eq('day', y);
   if(!data || !data.length){ $('yest').innerHTML = '<div class="stat">No calls were made yesterday.</div>'; return; }
   $('yest').innerHTML = data.map(p => `<div class="pred"><span class="dot" style="background:${p.outcome==='hit'?'var(--hit)':p.outcome==='miss'?'var(--miss)':'var(--line)'}"></span>
     <div class="txt">${esc(p.text)}</div>${p.outcome ? '' : `<button class="hit" data-id="${p.id}" data-o="hit">Hit</button><button class="miss" data-id="${p.id}" data-o="miss">Miss</button>`}</div>`).join('');
   $('yest').querySelectorAll('button').forEach(b => b.onclick = async () => {
-    await sb.from('predictions').update({outcome:b.dataset.o}).eq('id', b.dataset.id); runTarvis();
+    await sb.from('pv_predictions').update({outcome:b.dataset.o}).eq('id', b.dataset.id); runTarvis();
   });
 }
 
 $('saveNote').onclick = async () => {
   const text = $('note').value.trim(); if(!text) return;
-  const { error } = await sb.from('events').insert({ts:new Date().toISOString(), source:'tell', kind:'note', payload:{text}});
+  const { error } = await sb.from('pv_events').insert({ts:new Date().toISOString(), source:'tell', kind:'note', payload:{text}});
   $('noteMsg').textContent = error ? error.message : 'Logged.'; if(!error){ $('note').value=''; await loadEvents(); drawAll(); }
 };
 $('pingNow').onclick = () => {
   if(!navigator.geolocation){ $('noteMsg').textContent='Location unavailable in this browser.'; return; }
   navigator.geolocation.getCurrentPosition(async pos => {
-    const { error } = await sb.from('events').insert({ts:new Date().toISOString(), lat:pos.coords.latitude, lng:pos.coords.longitude, source:'manual', kind:'ping'});
+    const { error } = await sb.from('pv_events').insert({ts:new Date().toISOString(), lat:pos.coords.latitude, lng:pos.coords.longitude, source:'manual', kind:'ping'});
     $('noteMsg').textContent = error ? error.message : 'Location logged.'; await loadEvents(); drawAll();
   }, err => $('noteMsg').textContent = err.message, {enableHighAccuracy:true, timeout:15000});
 };
@@ -230,7 +230,7 @@ $('file').onchange = async ev => {
   $('importMsg').textContent = 'Uploading ' + rows.length + ' points...';
   for(let i=0;i<rows.length;i+=500){
     const chunk = rows.slice(i,i+500).map(r => ({...r, source:'import', kind:'ping'}));
-    const { error } = await sb.from('events').insert(chunk);
+    const { error } = await sb.from('pv_events').insert(chunk);
     if(error){ $('importMsg').textContent = 'Stopped at ' + i + ': ' + error.message; return; }
     $('importMsg').textContent = 'Uploaded ' + Math.min(i+500, rows.length) + ' of ' + rows.length;
   }
